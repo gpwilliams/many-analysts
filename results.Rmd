@@ -1,0 +1,260 @@
+---
+title: "Results"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# chunk options
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r libraries, message=FALSE}
+# load libraries
+library(tidyverse)
+library(here)
+library(glmmTMB)
+library(performance)
+library(DHARMa)
+library(emmeans)
+library(cowplot)
+library(gridGraphics)
+```
+
+```{r check-data-and-models}
+# if the data does not exist in the directory, run the process data script
+data_files <- c("h1_data.rds", "h2_data.rds", "h3_data.rds")
+if(all(!file.exists(here("data", "output", data_files)))) {
+  message("Data files have not been created, running 01_process-data.R")
+  source(here("R", "01_process-data.R"))
+} else{
+  message("Data files exist. Proceeding with analysis.")
+}
+
+model_files <- c("mod_1.rds", "mod_2.rds", "mod_3.rds")
+if(all(!file.exists(here("models", model_files)))) {
+  message("Models have not been created, running 02_fit-models.R")
+  source(here("R", "02_fit-models.R"))
+} else{
+  message("Models exist. Proceeding with analysis.")
+}
+```
+
+
+```{r}
+# load data
+data_names <- c("h1_data", "h2_data", "h3_data")
+data_list <- set_names(map(
+  data_names, ~ readRDS(here("data", "output", paste0(.x, ".rds")))), 
+  data_names
+)
+
+# load models
+model_names <- list.files(here("models"))
+model_names <- str_remove(model_names, ".rds")
+models <- set_names(map(
+  model_names, ~ readRDS(here("models", paste0(.x, ".rds")))), 
+  model_names
+)
+```
+
+# Hypothesis 1
+
+Hypothesis 1 states that the Internal-I and Female-Male conditions should lead to a greater number of women being named than the Generic Masculine.
+
+## Model Specification
+
+The model took the form a generalised linear mixed effects model with a binomial distribution using the logit link. The model included random intecepts by participants. The model included a fixed effect of condition using treatment coded contrasts where the Generic Masculine condition was the baseline such that the slopes represent the difference between the Generic Masculine and Internal-I condition and the Generic Masculine and Female-Male conditions respectively. Positive parameter estimates for the slopes thus represent a greater probability of mentioning women in the Internal-I and Female-Male conditions relative to the Generic Masculine condition. Effects are on the log odds scale. However, the magnitude and uncertainty in the effect must be obtained from follow-up analyses using estimated marginal means. 
+
+## Model Diagnostics
+
+### Posterior Predictive Check
+
+Posterior predictive checks show that the model can predict the observed data well.
+
+```{r}
+# predictive check
+plot(performance::check_predictions(models$mod_1), type = "discrete_both")
+```
+
+### Residuals Diagnostics
+
+```{r cache = TRUE}
+resid_sim_1 <- simulateResiduals(fittedModel = models$mod_1, n = 1000)
+```
+
+The QQ-plot shows residuals are uniform across the range of expected and observed values. The boxplot shows there are no categorical dependencies in the residuals.
+
+```{r}
+plot(resid_sim_1, title = "Model 1 Residuals")
+```
+
+The histogram for simulation-based dispersion tests shows there is no over or under dispersion.
+
+```{r}
+testDispersion(resid_sim_1)
+```
+
+The test for outliers shows that there are no outliers above what is expected in the data set.
+
+```{r cache = TRUE}
+testOutliers(resid_sim_1, type = "bootstrap")
+```
+
+## Model Results
+
+Hypothesis tests can be obtained directly from the model with the appropriate treatment-coded contrasts where the Generic-Masculine condition is the baseline (represented by the intercept) and the following slopes reflect the difference between the baseline and the following conditions. The model shows significant effects for contrast 1 (Internal-I vs. Generic Masculine) and significant effects for contrast 2 (Male-Female vs Generic Masculine).
+
+```{r hypothesis-1-results}
+# get model summary
+# since all contrasts are handled for treatment coding here
+# we don't need additional follow-up tests
+
+# internal_i > generic_masc
+# femalale_male > generic_masc
+summary(models$mod_1)
+```
+
+The estimated marginal means of probabilities show that the Generic Masculine condition has the lowest probability of mentioning a woman of the three conditions.
+
+```{r}
+# get parameter estimates on the probability scale (using inverse logit)
+emmeans(models$mod_1, ~ condition, type = "response")
+```
+
+# Hypothesis 2
+
+## Model Specification
+
+The model took the form a generalised linear mixed effects model with a binomial distribution using the logit link. The model contained random intercepts by participants. As the hypothesis tests cannot be obtained directly from the contrasts, the model included a fixed effect of condition using sum-coded contrasts. Thus, estimated and hypotheses tests must be obtained from pairwise tests analyses of estimated marginal means. Effect sizes and uncertainty around them are also obtained from the estimated marginal means. Effects are on the log odds scale.
+
+## Model Diagnostics
+
+### Posterior Predictive Check
+
+Posterior predictive checks show that the model can predict the observed data well.
+
+```{r}
+# predictive check
+plot(performance::check_predictions(models$mod_2), type = "discrete_both")
+```
+
+### Residuals Diagnostics
+
+```{r cache = TRUE}
+resid_sim_2 <- simulateResiduals(fittedModel = models$mod_2, n = 1000)
+```
+
+The QQ-plot shows residuals are uniform across the range of expected and observed values. The boxplot shows there are no categorical dependencies in the residuals.
+
+```{r}
+plot(resid_sim_2, title = "Model 2 Residuals")
+```
+
+The histogram for simulation-based dispersion tests shows there is no over or under dispersion.
+
+```{r}
+testDispersion(resid_sim_2)
+```
+
+The test for outliers shows that there are no outliers above what is expected in the data set.
+
+```{r cache = TRUE}
+testOutliers(resid_sim_2, type = "bootstrap")
+```
+
+## Model Results
+
+The model cannot directly estimate the contrasts for the second hypothesis. Thus sum-coded contrasts were used to fit the model. The parameter estimes are as follows.
+
+```{r}
+# get model summary
+summary(models$mod_2)
+```
+
+To obtain the relevant contrasts estimated marginal means were computed for each condition and a reference grid was created consisting of the relevant contrasts between the estimated marginal means. Pairwise tests were then conducted on the reference grid using p-value adjustment using the false discovery rate criterion. Tests were one-sided accounting for the directional effect of predictions.
+
+The estimated marginal means are as follows.
+
+```{r}
+# get estimated marginal means of probabilities
+emm_2 <- emmeans(models$mod_2, ~ condition, type = "response")
+emm_2
+```
+
+Pairwise tests show all hypotheses are supported. Namely, that the Control condition results in a lower probability of mentioning a woman than the Internal-I, Female-Male, and Gender-Star conditions; and the Generic-Masculine condition results in a lower probability of mentioning a woman than the Internal-I, Female-Male, and Gender-Star conditions.
+
+```{r}
+# control < internal_i, female_male and gender_star
+# generic_masc < internal_i, female_male and gender_star
+
+# update reference grid for emmeans to allow only contrasts between 
+# control vs. internal_i, female_male and gender_star
+# and generic_masc vs. internal_i, female_male and gender_star
+# adjust p-values using FDR
+ref_grid_2 <- emmeans:::pairwise.emmc(levels(emm_2)[["condition"]])
+ref_grid_2 <- ref_grid_2[c(2, 3, 4, 5, 6, 7)]
+
+contrast(emm_2, ref_grid_2, adjust = "fdr", side = "<")
+```
+
+# Hypothesis 3
+
+## Model Specification
+
+The model took the form a generalised linear mixed effects model with a binomial distribution using the logit link. The model contained random intercepts by participants. The model included a fixed effect of condition using sum-coded contrasts and the additive fixed effect of base rate (as a continuous predictor). This ensures that the effect of base rate is considered only when accounting for effects of condition. As base rate is a continuous predictor the hypothesis test can be directly obtained from the tests from parameter estimates. Effects are on the log odds scale. However, the magnitude and uncertainty in the effect must be obtained from follow-up analyses using estimated marginal means. 
+
+## Model Diagnostics
+
+### Posterior Predictive Check
+
+Posterior predictive checks show that the model can predict the observed data well.
+
+```{r}
+# predictive check
+plot(performance::check_predictions(models$mod_3), type = "discrete_both")
+```
+
+### Residuals Diagnostics
+
+```{r cache = TRUE}
+resid_sim_3 <- simulateResiduals(fittedModel = models$mod_3, n = 1000)
+```
+
+The QQ-plot shows residuals are uniform across the range of expected and observed values. The boxplot shows there are no categorical dependencies in the residuals.
+
+```{r}
+plot(resid_sim_3, title = "Model 3 Residuals")
+```
+
+The histogram for simulation-based dispersion tests shows there is no over or under dispersion.
+
+```{r}
+testDispersion(resid_sim_3)
+```
+
+The test for outliers shows that there are no outliers above what is expected in the data set.
+
+```{r cache = TRUE}
+testOutliers(resid_sim_3, type = "bootstrap")
+```
+
+## Model Results
+
+As with model 1, the hypothesis test can be directly obtained from the parameter estimates of the model. When accounting for the effect of condition, the effect of base rate is also significant, showing that the higher the expected base rate the greater the probability of mentioning a woman.
+
+```{r}
+summary(models$mod_3)
+```
+
+As the results are on the logit scale the effects are difficult to interpret and any estimate of the effect of base rate cannot be interpreted directly from the parameter estimates due to the fact the estimate must consider the baseline effects and the effects are non-linear. Thus, to understand the effect size estimated marginal means can be calculated across a range of values on the probability scale. Here, we choose the mean base rate along with the mean base rate ± 1 standard deviation.
+
+```{r}
+# get model summary, look for effects for base rate
+br_m <- mean(data_list$h3_data$base_rate)
+br_sd <- sd(data_list$h3_data$base_rate)
+
+emmeans(
+  models$mod_3, ~ base_rate, type = "response", 
+  at = list(base_rate = c(br_m - br_sd, br_m, br_m + br_sd))
+)
+```

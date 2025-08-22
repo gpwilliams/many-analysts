@@ -1,0 +1,40 @@
+# user
+README/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+*.swp
+*~
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+.Ruserdata
+.Rapp.history
+.Rprofile
+.Rproj
+*.Rproj
+.Renviron
+.Rbuildignore
+*.Rcheck/
+*.Rout
+.Rout.save
+
+# R package build
+*.tar.gz
+*.tgz
+*.zip
+
+# R session files
+.RDataTmp
+
+# Misc
+*.log
+
