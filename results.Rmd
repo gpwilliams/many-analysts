@@ -118,7 +118,14 @@ The estimated marginal means of probabilities show that the Generic Masculine co
 
 ```{r}
 # get parameter estimates on the probability scale (using inverse logit)
-emmeans(models$mod_1, ~ condition, type = "response")
+emm_mod_1 <- emmeans(models$mod_1, ~ condition, type = "response")
+emm_mod_1
+```
+
+For completeness odds ratios are included below:
+
+```{r}
+pairs(emm_mod_1)
 ```
 
 # Hypothesis 2
@@ -253,8 +260,16 @@ As the results are on the logit scale the effects are difficult to interpret and
 br_m <- mean(data_list$h3_data$base_rate)
 br_sd <- sd(data_list$h3_data$base_rate)
 
-emmeans(
+emm_mod_3 <- emmeans(
   models$mod_3, ~ base_rate, type = "response", 
   at = list(base_rate = c(br_m - br_sd, br_m, br_m + br_sd))
 )
+
+emm_mod_3
+```
+
+For completeness, odds ratios are included below:
+
+```{r}
+pairs(emm_mod_3)
 ```
